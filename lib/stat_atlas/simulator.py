@@ -63,9 +63,15 @@ def simulate_gmm(atlas, n_samples=10):
     mu = np.zeros((K, C + 3, n_samples))
     for k in range(K):
         R = sp.spatial.transform.Rotation.random().as_matrix()
-        sample = sp.stats.multivariate_normal.rvs(
-            mean=atlas["mu"][k], cov=atlas["sigma"][..., k], size=n_samples
-        ).T
+        sample = (
+            np.asarray(
+                sp.stats.multivariate_normal.rvs(
+                    mean=atlas["mu"][k], cov=atlas["sigma"][..., k], size=n_samples
+                )
+            )
+            .reshape(n_samples, -1)
+            .T
+        )
 
         sample[:3] = R @ sample[:3]
         mu[k, :, :] = sample

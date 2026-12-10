@@ -64,14 +64,14 @@ class Atlas:
             beta0[:, :3, j] = R[3, None]
 
             # solving for colors
-            R = utils.MCR_solver(
+            R_col = utils.MCR_solver(
                 np.concatenate((X[idx, 3:, j], np.ones((idx.sum(), 1))), 1),
                 model["mu"][idx, 3:],
                 model["sigma"][3:, 3:, idx],
             )
 
-            beta[3:, 3:, j] = R[:C, :C]
-            beta0[:, 3:, j] = R[C, None]
+            beta[3:, 3:, j] = R_col[:C, :C]
+            beta0[:, 3:, j] = R_col[C, None]
 
             aligned[:, :, j] = (X[:, :, j]) @ beta[:, :, j] + beta0[:, :, j]
 
@@ -250,15 +250,15 @@ class Atlas:
         pos = pos[good_indices, :, :]
         col = col[good_indices, :, :]
 
-        N = [N[i] for i in range(len(good_indices)) if good_indices[i]]
+        names = [N[i] for i in range(len(good_indices)) if good_indices[i]]
 
         if neurons is not None:
-            idx = [i for i in range(len(N)) if N[i] in neurons]
-            N = [N[i] for i in idx]
+            idx = [i for i in range(len(names)) if names[i] in neurons]
+            names = [names[i] for i in idx]
             pos = pos[idx, :]
             col = col[idx, :]
 
-        return N, col, pos, counts
+        return names, col, pos, counts
 
     def train_atlas(
         self, ims, bodypart, neurons=None, n_iter=10, train_indices=[], match_indices=[]
@@ -308,6 +308,7 @@ class Atlas:
         init_aligned = np.hstack((pos, col))
 
         cost = []
+        params: dict[str, np.ndarray] = {}
 
         pbar = trange(n_iter)
         pbar.set_description("Initializing ...")
@@ -385,16 +386,16 @@ class Atlas:
         pos = pos[good_indices, :, :]
         col = col[good_indices, :, :]
 
-        N = [N[i] for i in range(len(good_indices)) if good_indices[i]]
+        names = [N[i] for i in range(len(good_indices)) if good_indices[i]]
 
-        D1 = np.zeros((len(N), len(N)))
-        D2 = np.zeros((len(N), len(N)))
+        D1 = np.zeros((len(names), len(names)))
+        D2 = np.zeros((len(names), len(names)))
 
-        C1 = np.zeros((len(N), len(N)))
-        C2 = np.zeros((len(N), len(N)))
+        C1 = np.zeros((len(names), len(names)))
+        C2 = np.zeros((len(names), len(names)))
 
-        for i in range(len(N)):
-            for j in range(len(N)):
+        for i in range(len(names)):
+            for j in range(len(names)):
                 D1[i, j] = np.nanmean(
                     np.sqrt(((pos[i, :, :] - pos[j, :, :]) ** 2).sum(0))
                 )
@@ -415,13 +416,13 @@ class Atlas:
             "D1": D1,
             "C2": C2,
             "D2": D2,
-            "names": N,
+            "names": names,
         }
 
         return atlas
 
     def image_atlas(self, images, params, scales, shift=0, max_shape=None):
-        moved = [[]] * len(images)
+        moved: list[np.ndarray] = []
         if max_shape is None:
             max_shape = [
                 max([int(float(im.shape[d]) * 1.1) for im in images]) for d in range(3)
@@ -439,7 +440,7 @@ class Atlas:
             iform["translation"] = -((translation + shift) @ iform["rotation"]).T
 
             flow = self.affine_flow(iform, dst_data, scale=scales[i])
-            moved[i] = self.image_warp(images[i], flow)
+            moved.append(self.image_warp(images[i], flow))
 
         sum_image = np.zeros(max_shape + [3])
         for im in moved:

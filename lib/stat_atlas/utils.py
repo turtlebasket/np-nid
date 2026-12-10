@@ -30,7 +30,7 @@ def MCR_solver(X, Y, sigma):
 
     B_s = np.nansum(B, 2)
     beta = (
-        (np.linalg.inv(np.nansum(A, 2)) @ B_s.T.reshape((np.prod(B_s.shape), 1)))
+        (np.linalg.inv(np.nansum(A, 2)) @ B_s.T.reshape((B_s.size, 1)))
         .reshape((Y.shape[1], X.shape[1]))
         .T
     )
@@ -53,12 +53,12 @@ def scaled_rotation(X, Y, sigma=None):
 
     # Remove NAN rows
     idx = ~np.isnan(np.concatenate((X, Y), 1)).any(1)
-    X = X[idx, :]
-    Y = Y[idx, :]
+    X_valid = X[idx, :]
+    Y_valid = Y[idx, :]
 
     # De-mean
-    Yhat = Y - Y.mean(0)[np.newaxis, :]
-    Xhat = X - X.mean(0)[np.newaxis, :]
+    Yhat = Y_valid - Y_valid.mean(0)[np.newaxis, :]
+    Xhat = X_valid - X_valid.mean(0)[np.newaxis, :]
 
     # Scale
     sx = np.sqrt((Xhat**2).sum() / Xhat.shape[0])
@@ -76,6 +76,6 @@ def scaled_rotation(X, Y, sigma=None):
     # Put it all together
     S = sy / sx
     R = R0
-    T = Y.mean(0) - X.mean(0)[np.newaxis, :] @ R0 * S
+    T = Y_valid.mean(0) - X_valid.mean(0)[np.newaxis, :] @ R0 * S
 
     return S, R, T

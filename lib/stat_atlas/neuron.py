@@ -47,8 +47,9 @@ class Neuron:
         self.deterministic_id = None  # neuron ID assigned by the deterministic model
         self.probabilistic_ids = None  # neuron IDs listed by descending probability
         self.probabilistic_probs = None  # neuron ID probabilities
+        self.rank = None
 
-    def annotate(obj, name, confidence):
+    def annotate(self, name, confidence):
         """Annotate the neuron
 
         Args:
@@ -59,21 +60,21 @@ class Neuron:
 
         # Remove the user annotation.
         if name is None or name == "":
-            obj.annotation = ""
-            obj.annotation_confidence = np.nan
+            self.annotation = ""
+            self.annotation_confidence = np.nan
 
         # Annotate the neuron.
         else:
-            obj.annotation = name
+            self.annotation = name
 
-    def delete_annotation(obj):
+    def delete_annotation(self):
         """Delete the user ID"""
-        obj.annotate("", 0, np.nan)
+        self.annotate("", np.nan)
 
-    def delete_model_ID(obj):
+    def delete_model_ID(self):
         """Delete the model-predicted ID"""
 
-        obj.deterministic_id = None
-        obj.probabilistic_ids = None
-        obj.probabilistic_probs = None
-        obj.rank = None
+        self.deterministic_id = None
+        self.probabilistic_ids = None
+        self.probabilistic_probs = None
+        self.rank = None
