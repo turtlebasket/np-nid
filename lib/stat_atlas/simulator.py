@@ -5,9 +5,13 @@ Created on Fri Jul  3 14:13:09 2020
 @author: Amin
 """
 
+from os import PathLike
+from typing import cast
+
 from scipy.io import loadmat
 
 import numpy as np
+from numpy.lib.npyio import NpzFile
 import scipy as sp
 
 from .neuron import Neuron
@@ -40,6 +44,37 @@ def load_atlas(file, bodypart):
     mu[:, :3] = mu[:, :3] - 1  # Matlab to Python
 
     atlas = {"mu": mu, "sigma": sigma, "names": names, "bodypart": bodypart}
+    return atlas
+
+
+def load_atlas_npz(
+    file: str | PathLike[str],
+) -> dict[str, np.ndarray | list[str] | str]:
+    """Load an atlas saved as .npz, e.g. the multi-dataset atlases from
+    focolab/NWBElegans (NWB_atlas.ipynb) converted from their pickles.
+
+    Args:
+        file (str): File address of the .npz atlas
+
+    Returns:
+        atlas (dict): Same layout as load_atlas: mu (Nx(3+C)), sigma
+            ((3+C)x(3+C)xN), names (list), bodypart (str). Other arrays in
+            the file are passed through, with 0-d string arrays (e.g.
+            description, source) returned as str.
+    """
+    with cast(NpzFile, np.load(file, allow_pickle=False)) as content:
+        missing = {"mu", "sigma", "names", "bodypart"} - set(content.files)
+        if missing:
+            raise ValueError(f"{file!s} is missing atlas arrays: {sorted(missing)}")
+
+        atlas: dict[str, np.ndarray | list[str] | str] = {}
+        for key in content.files:
+            value: np.ndarray = content[key]
+            atlas[key] = (
+                str(value) if value.ndim == 0 and value.dtype.kind == "U" else value
+            )
+
+    atlas["names"] = [str(n) for n in atlas["names"]]
     return atlas
 
 
