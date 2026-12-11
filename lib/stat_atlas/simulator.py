@@ -80,15 +80,15 @@ def load_atlas_npz(
 
 # %%
 def simulate_gmm(atlas, n_samples=10):
-    """Simulate samples from atlas by sampling from Normal distributions and
-    randomly rotating
+    """Simulate worms by sampling each neuron from its Normal distribution in
+    the atlas, then rotating each worm by one random rotation about the origin
 
     Args:
         atlas (dict): Pre-trained statistical atlas
         n_samples (int): Number of worms to be generated
 
     Returns:
-        samples (np.ndarray): Positions and colors of the worms (N,3+C,K)
+        ims (list): n_samples Images, each with all atlas neurons annotated
     """
 
     # Sampling data
@@ -97,7 +97,6 @@ def simulate_gmm(atlas, n_samples=10):
 
     mu = np.zeros((K, C + 3, n_samples))
     for k in range(K):
-        R = sp.spatial.transform.Rotation.random().as_matrix()
         sample = (
             np.asarray(
                 sp.stats.multivariate_normal.rvs(
@@ -107,9 +106,12 @@ def simulate_gmm(atlas, n_samples=10):
             .reshape(n_samples, -1)
             .T
         )
-
-        sample[:3] = R @ sample[:3]
         mu[k, :, :] = sample
+
+    # One rigid rotation per worm, shared by all of its neurons
+    for n in range(n_samples):
+        R = sp.spatial.transform.Rotation.random().as_matrix()
+        mu[:, :3, n] = mu[:, :3, n] @ R.T
 
     #  Creating Images
     ims = []
