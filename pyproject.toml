@@ -12,4 +12,18 @@ dependencies = [
     "scipy>=1.18.1",
     "scipy-stubs>=1.18.1.1",
     "tdqm>=0.0.1",
+    "tifffile>=2026.11.26",
 ]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["lib"]
+testpaths = ["tests"]
+
+[tool.basedpyright]
+# lib/ is put on sys.path by pytest (pythonpath above) and scripts/ at runtime
+extraPaths = ["lib"]
