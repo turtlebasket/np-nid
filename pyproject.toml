@@ -3,21 +3,21 @@ name = "np-nid"
 version = "0.1.0"
 description = "np-nid: interchangeable C. elegans NeuroPAL neuron identification (StatAtlas, CRF_ID, and more)"
 readme = "README.md"
-requires-python = ">=3.13"
+requires-python = ">=3.10"
 dependencies = [
-    "matplotlib>=3.11.2",
+    "matplotlib>=3.10.9",
     "ruff>=0.17.7",
-    "scikit-image>=0.26.0",
-    "scikit-learn>=1.10.0",
-    "scipy>=1.18.1",
-    "scipy-stubs>=1.18.1.1",
+    "scikit-image>=0.25.2",
+    "scikit-learn>=1.7.2",
+    "scipy>=1.15.3",
+    "scipy-stubs>=1.15.3.0",
     "tdqm>=0.0.1",
-    "tifffile>=2026.11.26",
+    "tifffile>=2025.5.10",
 ]
 
 [project.optional-dependencies]
 vizi = [
-    "vizi-plugin-sdk @ https://github.com/focolab/vizi-plugin-sdk/releases/download/v1.0.1/vizi_plugin_sdk-1.0.1-py3-none-any.whl",
+    "vizi-plugin-sdk @ https://github.com/focolab/vizi-plugin-sdk/releases/download/v1.0.1/vizi_plugin_sdk-1.0.1-py3-none-any.whl ; python_version >= '3.11'",
 ]
 
 [project.urls]
