@@ -1,2 +1,4 @@
 *.mat filter=lfs diff=lfs merge=lfs -text
 *.npz filter=lfs diff=lfs merge=lfs -text
+# Shipped inside the package: kept out of LFS so pip/uv installs from git get the real file
+lib/neuron_id/reference/*.npz !filter !diff !merge -text
