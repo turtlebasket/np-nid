@@ -9,7 +9,7 @@ recording's step, not the scan's.
 
 For single multichannel composite TIFFs (ImageJ ZCYX hyperstacks, such as
 clef-apps-private's ``MultichannelZStackDataInterface`` writes) use
-``stat_atlas.composite_tiff.load_composite_tiff``.
+``neuron_id.composite_tiff.load_composite_tiff``.
 
 The channel table mirrors clef-apps-private's
 ``config/neuropal_structural/logic_config.yaml``: channel names are the
@@ -115,7 +115,7 @@ def load_split_channels(
     if not folder.is_dir():
         raise NotADirectoryError(
             f"{folder} is not a structural scan folder; for a composite TIFF "
-            "use stat_atlas.composite_tiff.load_composite_tiff"
+            "use neuron_id.composite_tiff.load_composite_tiff"
         )
     stacks: list[NDArray[np.uint16]] = []
     for ch in channels:

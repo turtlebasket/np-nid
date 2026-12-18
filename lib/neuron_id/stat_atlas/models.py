@@ -1,3 +1,15 @@
+"""Statistical atlas training and image warping models.
+
+Originated in ``amin-nejat/stat-atlas`` (https://github.com/amin-nejat/stat-atlas,
+Amin Nejatbakhsh, Varol et al. 2020, MICCAI) and modified in
+``focolab/NWBelegans`` (https://github.com/focolab/NWBelegans, Daniel Sprague,
+Sprague et al. 2025, Cell Reports Methods) with support for multi-dataset
+alignment and training subsets (``train_indices``, ``match_indices``,
+``sort_mu``), plus minor typing fixes in this repository. Neither upstream
+repository specifies an explicit license file; copyright remains with the
+original authors.
+"""
+
 import copy
 
 import scipy as sp

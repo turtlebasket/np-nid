@@ -1,7 +1,7 @@
 [project]
-name = "stat-atlas-playground"
+name = "np-nid"
 version = "0.1.0"
-description = "Add your description here"
+description = "np-nid: interchangeable C. elegans NeuroPAL neuron identification (StatAtlas, CRF_ID, and more)"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
@@ -14,6 +14,27 @@ dependencies = [
     "tdqm>=0.0.1",
     "tifffile>=2026.11.26",
 ]
+
+[project.optional-dependencies]
+vizi = [
+    "vizi-plugin-sdk @ https://github.com/focolab/vizi-plugin-sdk/releases/download/v1.0.1/vizi_plugin_sdk-1.0.1-py3-none-any.whl",
+]
+
+[project.urls]
+Homepage = "https://github.com/turtlebasket/np-nid"
+Repository = "https://github.com/turtlebasket/np-nid"
+Issues = "https://github.com/turtlebasket/np-nid/issues"
+
+[project.scripts]
+nid = "neuron_id.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.11.0,<0.12.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "neuron_id"
+module-root = "lib"
 
 [dependency-groups]
 dev = [

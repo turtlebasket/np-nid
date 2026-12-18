@@ -1,5 +1,12 @@
 # -*- coding: utf-8 -*-
-"""
+"""Single-neuron position, colour, annotation, and ID container.
+
+Originated in ``amin-nejat/stat-atlas`` (https://github.com/amin-nejat/stat-atlas,
+Varol et al. 2020, MICCAI), extracted via ``focolab/NWBelegans``
+(https://github.com/focolab/NWBelegans), with minor bug/typing fixes applied
+in this repository. Neither upstream repository specifies an explicit license
+file; copyright remains with the original authors.
+
 Created on Thu Apr 23 19:10:26 2020
 
 @author: Amin

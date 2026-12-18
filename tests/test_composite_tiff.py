@@ -6,14 +6,14 @@ from pathlib import Path
 import numpy as np
 import pytest
 import tifffile
-from stat_atlas.composite_tiff import (
+from neuron_id import WormOrientation, load_atlas
+from neuron_id.composite_tiff import (
     detect_neurons,
     load_composite_tiff,
-    run_auto_id,
+    run_id,
     select_head,
     voxels_to_um,
 )
-from stat_atlas.simulator import load_atlas
 
 ATLAS = Path(__file__).parents[1] / "data" / "atlas_xx_rgb.mat"
 VOXEL = (1.0, 0.1604, 0.1604)  # z, y, x microns, as the innovation core scope
@@ -152,22 +152,42 @@ def test_detection_and_head_selection(tmp_path: Path):
     assert head[true_cord].sum() <= 3
 
 
+@pytest.mark.parametrize("method", ["stat_atlas", "crf_id"])
 @pytest.mark.parametrize("mirror", [False, True])
-def test_auto_id_end_to_end(tmp_path: Path, mirror: bool):
+def test_id_end_to_end(tmp_path: Path, method: str, mirror: bool):
     path, true_vox, names, atlas = render(tmp_path, mirror=mirror)
-    out = run_auto_id(path, atlas, nose="left", voxel_size_um=VOXEL)
+    # render(mirror=False) puts AP=+x, LR=-y, DV=+z (proper det=+1 relative to
+    # atlas_xx_rgb.mat). render(mirror=True) swaps y and z (reflected det=-1,
+    # corresponding to a microscope with opposite voxel handedness h_scope=-1).
+    orientation = (
+        WormOrientation(nose="left", vnc="other", scope_handedness=-1)
+        if mirror
+        else None
+    )
+    out = run_id(
+        path,
+        atlas,
+        nose="left",
+        method=method,
+        voxel_size_um=VOXEL,
+        orientation=orientation,
+    )
+    assert out.result.method == method
 
     hit = match(out.detections.voxels[out.head], true_vox)
     pairs = [
         (names[h], out.result.ids[i]) for i, h in enumerate(hit) if h >= 0 and names[h]
     ]
     acc = float(np.mean([t == p for t, p in pairs]))
-    print(f"mirror={mirror}: {len(pairs)} matched head neurons, accuracy {acc:.2f}")
+    print(
+        f"method={method} mirror={mirror}: {len(pairs)} matched head neurons, accuracy {acc:.2f}"
+    )
     assert acc > 0.5, acc
 
 
 def test_voxels_to_um_axes():
     v = np.array([[1, 2, 3]])
+    assert voxels_to_um(v, (2.0, 0.5, 0.25)).tolist() == [[0.75, 1.0, 2.0]]
     assert voxels_to_um(v, (2.0, 0.5, 0.25), "yxz").tolist() == [[1.0, 0.75, 2.0]]
     assert voxels_to_um(v, (2.0, 0.5, 0.25), "x-yz").tolist() == [[0.75, -1.0, 2.0]]
     with pytest.raises(ValueError):

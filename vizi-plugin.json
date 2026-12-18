@@ -1,0 +1,350 @@
+{
+  "manifest_version": 1,
+  "id": "org.focolab.np_nid",
+  "name": "np-nid",
+  "version": "0.1.0",
+  "engines": {
+    "vizi": "1.0"
+  },
+  "min_vizi": "1.0.0",
+  "sdk_version": "1.0.1",
+  "entry": {
+    "command": [
+      ".venv/bin/python",
+      "np_nid_plugin.py"
+    ]
+  },
+  "contributions": {
+    "commands": [
+      {
+        "id": "np_nid.set_neurons",
+        "title": "Set neurons of interest",
+        "menu": null
+      },
+      {
+        "id": "np_nid.set_method",
+        "title": "Set identification method",
+        "menu": null
+      },
+      {
+        "id": "np_nid.set_atlas",
+        "title": "Set atlas",
+        "menu": null
+      },
+      {
+        "id": "np_nid.set_nose",
+        "title": "Set nose direction",
+        "menu": null
+      },
+      {
+        "id": "np_nid.set_vnc",
+        "title": "Set VNC orientation",
+        "menu": null
+      },
+      {
+        "id": "np_nid.set_radius",
+        "title": "Set annotation radius",
+        "menu": null
+      },
+      {
+        "id": "np_nid.set_ch_r",
+        "title": "Set red channel",
+        "menu": null
+      },
+      {
+        "id": "np_nid.set_ch_g",
+        "title": "Set green channel",
+        "menu": null
+      },
+      {
+        "id": "np_nid.set_ch_b",
+        "title": "Set blue channel",
+        "menu": null
+      },
+      {
+        "id": "np_nid.set_ch_w",
+        "title": "Set white channel",
+        "menu": null
+      },
+      {
+        "id": "np_nid.set_use_w",
+        "title": "Toggle pan-neuronal W channel",
+        "menu": null
+      },
+      {
+        "id": "np_nid.select_result",
+        "title": "Focus identified neuron",
+        "menu": null
+      },
+      {
+        "id": "np_nid.clear",
+        "title": "Clear neuron annotations",
+        "menu": null
+      },
+      {
+        "id": "np_nid.identify",
+        "title": "Identify neurons",
+        "menu": null
+      }
+    ],
+    "panels": [
+      {
+        "id": "np_nid",
+        "title": "np-nid",
+        "menu_label": "np-nid",
+        "root": {
+          "kind": "column",
+          "id": "root",
+          "children": [
+            {
+              "kind": "row",
+              "id": "row_neurons",
+              "children": [
+                {
+                  "kind": "label",
+                  "id": "lbl_neurons",
+                  "text": "Neurons"
+                },
+                {
+                  "kind": "line_edit",
+                  "id": "neurons",
+                  "command": "np_nid.set_neurons",
+                  "placeholder": "e.g. AWA, ASH (blank = all)",
+                  "value": ""
+                }
+              ]
+            },
+            {
+              "kind": "row",
+              "id": "row_method",
+              "children": [
+                {
+                  "kind": "label",
+                  "id": "lbl_method",
+                  "text": "Method"
+                },
+                {
+                  "kind": "dropdown",
+                  "id": "method",
+                  "command": "np_nid.set_method",
+                  "options": [
+                    "stat_atlas",
+                    "crf_id"
+                  ],
+                  "value": "stat_atlas"
+                },
+                {
+                  "kind": "label",
+                  "id": "lbl_atlas",
+                  "text": "Atlas"
+                },
+                {
+                  "kind": "dropdown",
+                  "id": "atlas",
+                  "command": "np_nid.set_atlas",
+                  "options": [
+                    "nwb_full",
+                    "nwb_nponly",
+                    "xx_rgb",
+                    "xx_rgbw",
+                    "xo_rgb",
+                    "xo_rgbw"
+                  ],
+                  "value": "nwb_full"
+                }
+              ]
+            },
+            {
+              "kind": "row",
+              "id": "row_orient",
+              "children": [
+                {
+                  "kind": "label",
+                  "id": "lbl_nose",
+                  "text": "Nose"
+                },
+                {
+                  "kind": "dropdown",
+                  "id": "nose",
+                  "command": "np_nid.set_nose",
+                  "options": [
+                    "auto",
+                    "left",
+                    "right",
+                    "up",
+                    "down"
+                  ],
+                  "value": "auto"
+                },
+                {
+                  "kind": "label",
+                  "id": "lbl_vnc",
+                  "text": "VNC"
+                },
+                {
+                  "kind": "dropdown",
+                  "id": "vnc",
+                  "command": "np_nid.set_vnc",
+                  "options": [
+                    "auto",
+                    "up",
+                    "down",
+                    "other"
+                  ],
+                  "value": "auto"
+                }
+              ]
+            },
+            {
+              "kind": "row",
+              "id": "row_rgb",
+              "children": [
+                {
+                  "kind": "label",
+                  "id": "lbl_r",
+                  "text": "R"
+                },
+                {
+                  "kind": "channel_picker",
+                  "id": "ch_r",
+                  "command": "np_nid.set_ch_r",
+                  "value": 0
+                },
+                {
+                  "kind": "label",
+                  "id": "lbl_g",
+                  "text": "G"
+                },
+                {
+                  "kind": "channel_picker",
+                  "id": "ch_g",
+                  "command": "np_nid.set_ch_g",
+                  "value": 1
+                },
+                {
+                  "kind": "label",
+                  "id": "lbl_b",
+                  "text": "B"
+                },
+                {
+                  "kind": "channel_picker",
+                  "id": "ch_b",
+                  "command": "np_nid.set_ch_b",
+                  "value": 2
+                }
+              ]
+            },
+            {
+              "kind": "row",
+              "id": "row_w",
+              "children": [
+                {
+                  "kind": "checkbox",
+                  "id": "use_w",
+                  "command": "np_nid.set_use_w",
+                  "text": "W channel",
+                  "value": true
+                },
+                {
+                  "kind": "channel_picker",
+                  "id": "ch_w",
+                  "command": "np_nid.set_ch_w",
+                  "value": 3
+                },
+                {
+                  "kind": "label",
+                  "id": "lbl_radius",
+                  "text": "Radius (µm)"
+                },
+                {
+                  "kind": "line_edit",
+                  "id": "radius_um",
+                  "command": "np_nid.set_radius",
+                  "value": "2"
+                }
+              ]
+            },
+            {
+              "kind": "row",
+              "id": "row_actions",
+              "children": [
+                {
+                  "kind": "button",
+                  "id": "identify",
+                  "text": "Identify",
+                  "command": "np_nid.identify"
+                },
+                {
+                  "kind": "button",
+                  "id": "clear",
+                  "text": "Clear",
+                  "command": "np_nid.clear"
+                }
+              ]
+            },
+            {
+              "kind": "label",
+              "id": "status",
+              "text": "Open a NeuroPAL image and click Identify."
+            },
+            {
+              "kind": "table",
+              "id": "results",
+              "columns": [
+                {
+                  "id": "id",
+                  "header": "Neuron"
+                },
+                {
+                  "id": "prob",
+                  "header": "Prob",
+                  "type": "number",
+                  "precision": 2
+                },
+                {
+                  "id": "z",
+                  "header": "Z",
+                  "type": "number",
+                  "precision": 0
+                },
+                {
+                  "id": "y",
+                  "header": "Y",
+                  "type": "number",
+                  "precision": 0
+                },
+                {
+                  "id": "x",
+                  "header": "X",
+                  "type": "number",
+                  "precision": 0
+                },
+                {
+                  "id": "cands",
+                  "header": "Top candidates"
+                }
+              ],
+              "command": "np_nid.select_result",
+              "selectable": true,
+              "visible_rows": 10,
+              "sortable": true,
+              "moves_view": true
+            }
+          ]
+        },
+        "view_targets": [
+          "select_region",
+          "frame_region",
+          "z"
+        ]
+      }
+    ]
+  },
+  "permissions": [
+    "data_access",
+    "contribute_rois"
+  ],
+  "subscriptions": [
+    "view"
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  "default": "nwb_full",
+  "base_url": "https://raw.githubusercontent.com/turtlebasket/np-nid/main/data",
+  "atlases": {
+    "nwb_full": {
+      "filename": "atlas_nwb_full_2024_03_11.npz",
+      "sha256": "7d22cf3a8472a9931ae1185c3b782e51109a87db5b9e49c4fe3414e669944d32",
+      "size_bytes": 577360,
+      "format": "stat_atlas",
+      "bodypart": "head",
+      "neurons": 194,
+      "color_channels": 3,
+      "url": "",
+      "source": "focolab/NWBelegans (2024_03_11_match_full_nosplit.pkl)",
+      "description": "Multi-lab WormID/NWBelegans NeuroPAL atlas (all datasets, histogram matched)."
+    },
+    "nwb_nponly": {
+      "filename": "atlas_nwb_nponly_2024_03_11.npz",
+      "sha256": "b7edbe9290889456ef3b72351e914e725ce96cf883e9f73dcc971dae4ec85cab",
+      "size_bytes": 578572,
+      "format": "stat_atlas",
+      "bodypart": "head",
+      "neurons": 194,
+      "color_channels": 3,
+      "url": "",
+      "source": "focolab/NWBelegans (2024_03_11_NPonly.pkl)",
+      "description": "WormID/NWBelegans atlas trained on original NeuroPAL datasets only."
+    },
+    "xx_rgb": {
+      "filename": "atlas_xx_rgb.mat",
+      "sha256": "e218d581a77fad1f64b16924e6d6c165e42d1867ea66ff624b5cdfb40fe14e43",
+      "size_bytes": 29548,
+      "format": "stat_atlas",
+      "bodypart": "head",
+      "neurons": 195,
+      "color_channels": 3,
+      "url": "",
+      "source": "Yemini-Lab/NeuroPAL_ID",
+      "description": "Pretrained hermaphrodite (XX) NeuroPAL RGB statistical atlas."
+    },
+    "xx_rgbw": {
+      "filename": "atlas_xx_rgbw.mat",
+      "sha256": "aa020df742da5f75527ed26c5336e11b587737a3f83c744c7c0a9536016d0289",
+      "size_bytes": 31531,
+      "format": "stat_atlas",
+      "bodypart": "head",
+      "neurons": 195,
+      "color_channels": 4,
+      "url": "",
+      "source": "Yemini-Lab/NeuroPAL_ID",
+      "description": "Pretrained hermaphrodite (XX) NeuroPAL RGBW statistical atlas."
+    },
+    "xo_rgb": {
+      "filename": "atlas_xo_rgb.mat",
+      "sha256": "614d77a16aaeb6763ccfa646258855336e273c306e2d6be81d549fadc5f7ed14",
+      "size_bytes": 36319,
+      "format": "stat_atlas",
+      "bodypart": "head",
+      "neurons": 188,
+      "color_channels": 3,
+      "url": "",
+      "source": "Yemini-Lab/NeuroPAL_ID",
+      "description": "Pretrained male (XO) NeuroPAL RGB statistical atlas."
+    },
+    "xo_rgbw": {
+      "filename": "atlas_xo_rgbw.mat",
+      "sha256": "11277a645073e26c49e11611ba81beb73c167160ea9ad69f7094081c4f32315b",
+      "size_bytes": 39935,
+      "format": "stat_atlas",
+      "bodypart": "head",
+      "neurons": 188,
+      "color_channels": 4,
+      "url": "",
+      "source": "Yemini-Lab/NeuroPAL_ID",
+      "description": "Pretrained male (XO) NeuroPAL RGBW statistical atlas."
+    }
+  }
+}

@@ -1,5 +1,11 @@
 # -*- coding: utf-8 -*-
-"""
+"""Container class for neurons detected in a single body-part image.
+
+Originated in ``amin-nejat/stat-atlas`` (https://github.com/amin-nejat/stat-atlas,
+Varol et al. 2020, MICCAI), extracted via ``focolab/NWBelegans``
+(https://github.com/focolab/NWBelegans). Neither upstream repository specifies
+an explicit license file; copyright remains with the original authors.
+
 Created on Thu Apr 23 19:10:51 2020
 
 @author: Amin

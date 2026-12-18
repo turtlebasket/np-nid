@@ -1,5 +1,12 @@
 # -*- coding: utf-8 -*-
-"""
+"""Multiple covariance regression and scaled-rotation alignment utilities.
+
+Originated in ``amin-nejat/stat-atlas`` (https://github.com/amin-nejat/stat-atlas,
+Varol et al. 2020, MICCAI), extracted via ``focolab/NWBelegans``
+(https://github.com/focolab/NWBelegans), with minor typing fixes applied in
+this repository. Neither upstream repository specifies an explicit license
+file; copyright remains with the original authors.
+
 Created on Tue Apr 28 21:44:06 2020
 
 @author: Amin

@@ -2,9 +2,10 @@
 
 Python port of ``+Methods/AutoId.m`` from NeuroPAL_ID
 (https://github.com/Yemini-Lab/NeuroPAL_ID, commit e80d2f5), by Amin Nejatbakhsh,
-Erdem Varol and the Yemini lab. The original is licensed under CC BY-NC-SA 4.0,
-so this derived file is too: attribution required, no commercial use, and
-adaptations must be shared under the same license.
+Erdem Varol and the Yemini lab. The original is licensed under CC BY-NC-SA 4.0
+(https://creativecommons.org/licenses/by-nc-sa/4.0/), so this derived file is
+too: attribution required, no commercial use, and adaptations must be shared
+under the same license.
 
 The algorithm (Varol et al. 2020, MICCAI):
 
@@ -31,7 +32,6 @@ Deviations from the MATLAB code, each fixing an indexing slip in the original:
 """
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
@@ -39,12 +39,11 @@ from numpy.typing import NDArray
 from scipy.optimize import linear_sum_assignment
 from scipy.special import logsumexp
 
+from ..orientation import WormOrientation, preorient_positions
+from ..types import ARTIFACT, NCANDIDATES, FloatArray, IdResult
 from .image import Image
 
-FloatArray = NDArray[np.float64]
-
 # Constants from AutoId.m.
-NCANDIDATES = 7
 ANNOTATION_WEIGHT = 1e1
 ITER_SINKHORN = 500
 ITER_RWC = 10
@@ -52,27 +51,8 @@ MIN_LOG_LIKELIHOOD = -1e9
 MAX_LOG_LIKELIHOOD = 1e5
 COLOR_LAMBDA = 1e5
 THETA = np.arange(0, 2 * np.pi, 0.25)  # MATLAB 0:0.25:2*pi, 26 values
-ARTIFACT = "Artifact"
 
-
-@dataclass
-class AutoIdResult:
-    """Output of auto_id, one row per input neuron.
-
-    ids: deterministic ID (``"Artifact"`` if no atlas neuron was assigned).
-    candidates: top NCANDIDATES IDs, deterministic ID first.
-    probs: probability of each candidate (NxNCANDIDATES).
-    aligned: neuron positions and colours in atlas space (Nx6).
-    cost: alignment cost of the chosen start.
-    log_likelihood: NxK log-likelihood against every atlas neuron.
-    """
-
-    ids: list[str]
-    candidates: list[list[str]]
-    probs: FloatArray
-    aligned: FloatArray
-    cost: float
-    log_likelihood: FloatArray = field(repr=False)
+AutoIdResult = IdResult
 
 
 # %% Utilities
@@ -93,8 +73,16 @@ def rotmat(theta: float) -> FloatArray:
     return np.array([[c, -s], [s, c]])
 
 
+def _proper_pca(x: FloatArray) -> tuple[FloatArray, FloatArray]:
+    """Principal axes with det(coeff) == +1 (never mirrors the point cloud)."""
+    coeff, mean = pca(x)
+    if np.linalg.det(coeff) < 0:
+        coeff[:, 2] = -coeff[:, 2]
+    return coeff, mean
+
+
 def major_axis_align(pos: FloatArray, sign: int) -> FloatArray:
-    coeff, mean = pca(pos)
+    coeff, mean = _proper_pca(pos)
     coeff[:, :2] = coeff[:, :2] * sign
     return (pos - mean) @ coeff
 
@@ -133,7 +121,8 @@ def mcr_solver(
     sigma = sigma[:, :, :n_keep] if matlab_sigma_indexing else sigma[:, :, keep]
 
     d, p = y.shape[1], x.shape[1]
-    inv = np.linalg.inv(sigma.transpose(2, 0, 1))  # n x d x d
+    reg = sigma.transpose(2, 0, 1) + np.eye(d) * 1e-5
+    inv = np.linalg.inv(reg)  # n x d x d
     xx = np.einsum("ni,nj->nij", x, x)  # n x p x p
     # sum_i kron(inv_i, x_i' x_i), and sum_i x_i' y_i inv_i
     a = np.einsum("nab,nij->aibj", inv, xx).reshape(d * p, d * p)
@@ -201,35 +190,25 @@ def update_permutation(
     return assign, cost
 
 
-def local_alignment(
+def _rwc_align(
     col: FloatArray,
     pos: FloatArray,
     mu: FloatArray,
     sigma: FloatArray,
-    theta: float,
-    sgn: int,
     known: NDArray[np.intp],
     matlab_sigma_indexing: bool = False,
-) -> tuple[FloatArray, FloatArray, float]:
-    """Align one starting orientation to the atlas (AutoId.local_alignment)."""
+) -> tuple[FloatArray, FloatArray, float, FloatArray]:
+    """Run ``ITER_RWC`` alternating Hungarian + MCR affine alignment steps
+    starting from ``pos`` and ``col``. Returns ``(col, pos, cost, a_cum)``
+    where ``a_cum`` is the cumulative 3x3 linear position transform."""
     k = mu.shape[0]
-
-    pos = major_axis_align(pos, sgn)
-
-    coeff_mu, mean_mu = pca(mu[:, :3])
-    coeff_mu = coeff_mu * np.linalg.det(coeff_mu)
-
-    pos[:, 1:3] = pos[:, 1:3] @ rotmat(theta)
-    pos = pos @ coeff_mu.T + mean_mu
-    pos = major_axis_align(pos, 1)
-
-    # Upweight neurons with known labels.
     weights = np.ones(k)
     if known.size:
         weights[known[:, 1]] = 1 / (k * ANNOTATION_WEIGHT)
     sigma_w = sigma * weights[None, None, :]
 
     ones = np.ones((pos.shape[0], 1))
+    a_cum = np.eye(3, dtype=np.float64)
     for _ in range(ITER_RWC):
         assign, _ = update_permutation(col, pos, mu, sigma, known)
 
@@ -250,13 +229,131 @@ def local_alignment(
 
         # No mirror flips.
         if np.linalg.det(beta_pos[:3, :3]) < 0:
-            return col, pos, np.inf
+            return col, pos, np.inf, a_cum
 
         pos = np.hstack((pos, ones)) @ beta_pos
         col = np.hstack((col, ones)) @ beta_col
+        a_cum = a_cum @ beta_pos[:3, :3]
 
     _, cost = update_permutation(col, pos, mu, sigma, known)
-    return col, pos, cost
+    return col, pos, cost, a_cum
+
+
+def local_alignment(
+    col: FloatArray,
+    pos: FloatArray,
+    mu: FloatArray,
+    sigma: FloatArray,
+    theta: float,
+    sgn: int,
+    known: NDArray[np.intp],
+    matlab_sigma_indexing: bool = False,
+) -> tuple[FloatArray, FloatArray, float]:
+    """Align one starting orientation to the atlas (AutoId.local_alignment)."""
+    pos = major_axis_align(pos, sgn)
+
+    coeff_mu, mean_mu = _proper_pca(mu[:, :3])
+
+    pos[:, 1:3] = pos[:, 1:3] @ rotmat(theta)
+    pos = pos @ coeff_mu.T + mean_mu
+
+    col_out, pos_out, cost, _ = _rwc_align(
+        col, pos, mu, sigma, known, matlab_sigma_indexing
+    )
+    return col_out, pos_out, cost
+
+
+def _preoriented_alignment(
+    col: FloatArray,
+    pos: FloatArray,
+    atlas: dict[str, Any],  # pyright: ignore[reportExplicitAny]
+    mu_raw: FloatArray,
+    sigma_raw: FloatArray,
+    orientation: WormOrientation,
+    known: NDArray[np.intp],
+    matlab_sigma_indexing: bool = False,
+) -> tuple[FloatArray, FloatArray, FloatArray, float, dict[str, Any]]:  # pyright: ignore[reportExplicitAny]
+    """Constrained-start alignment in the atlas's anatomical ``(AP, DV, LR)``
+    frame using ``WormOrientation``."""
+    pre = preorient_positions(pos, atlas, orientation, scale_to_atlas=True)
+    basis = pre.basis
+
+    mu_anat = mu_raw.copy()
+    mu_anat[:, :3] = basis.to_anatomical(mu_raw[:, :3])
+    sigma_anat = sigma_raw.copy()
+    sigma_anat[:3, :3, :] = np.einsum(
+        "ji,jkn,kl->iln", basis.axes, sigma_raw[:3, :3, :], basis.axes
+    )
+
+    roll_deg = pre.roll_window_deg
+    if roll_deg >= 179.9:
+        thetas = THETA
+    else:
+        n_steps = max(5, round(2.0 * roll_deg / 10.0) + 1)
+        thetas = np.linspace(-np.deg2rad(roll_deg), np.deg2rad(roll_deg), n_steps)
+
+    ap_signs = (+1, -1) if pre.allow_flip_ap else (+1,)
+    max_dv_angle = np.deg2rad(min(179.0, roll_deg + 25.0))
+
+    best_valid: tuple[FloatArray, FloatArray, float, dict[str, Any]] | None = None
+    best_any: tuple[FloatArray, FloatArray, float, dict[str, Any]] | None = None
+
+    for h_idx, h_val in enumerate(pre.handedness_candidates):
+        p_h = pre.positions_anat.copy()
+        if h_idx == 1:
+            p_h[:, 2] = -p_h[:, 2]
+        for sgn in ap_signs:
+            p_s = p_h.copy()
+            if sgn < 0:
+                p_s[:, 0] = -p_s[:, 0]
+                p_s[:, 1] = -p_s[:, 1]
+            for theta in thetas:
+                p_init = p_s.copy()
+                p_init[:, 1:3] = p_init[:, 1:3] @ rotmat(float(theta))
+                c_out, p_out, cost, a_cum = _rwc_align(
+                    col, p_init, mu_anat, sigma_anat, known, matlab_sigma_indexing
+                )
+                meta: dict[str, Any] = {
+                    "preoriented": True,
+                    "sgn_ap": sgn,
+                    "theta": float(theta),
+                    "theta_deg": float(np.rad2deg(theta)),
+                    "chirality": int(h_val),
+                    "roll_window_deg": roll_deg,
+                }
+                if not np.isfinite(cost):
+                    continue
+                if best_any is None or cost < best_any[2]:
+                    best_any = (c_out, p_out, cost, meta)
+
+                # Verify cumulative affine transform stays within the constrained cone.
+                within_cone = True
+                if not pre.allow_flip_ap:
+                    ap_mapped = a_cum[0]
+                    ap_norm = float(np.linalg.norm(ap_mapped))
+                    if ap_norm < 1e-9 or ap_mapped[0] / ap_norm < 0.5:
+                        within_cone = False
+                if within_cone and roll_deg < 179.9:
+                    dv_init = np.array(
+                        [0.0, np.cos(float(theta)), -np.sin(float(theta))]
+                    )
+                    dv_mapped = dv_init @ a_cum
+                    dv_norm = float(np.linalg.norm(dv_mapped))
+                    if dv_norm < 1e-9 or dv_mapped[1] / dv_norm < np.cos(max_dv_angle):
+                        within_cone = False
+
+                if within_cone and (best_valid is None or cost < best_valid[2]):
+                    best_valid = (c_out, p_out, cost, meta)
+
+    chosen = best_valid if best_valid is not None else best_any
+    if chosen is None:
+        raise RuntimeError("All constrained alignment starts were rejected (det < 0)")
+    c_b, p_b, cost_b, meta_b = chosen
+    if best_valid is None:
+        meta_b = {**meta_b, "roll_guard_relaxed": True}
+
+    aligned = np.hstack((p_b, c_b))
+    return mu_anat, sigma_anat, aligned, cost_b, meta_b
 
 
 def global_alignment(
@@ -349,8 +446,7 @@ def canonical_frame(
     Returns the moved mu and sigma, and a function mapping positions in the
     new frame back to the atlas's own coordinates.
     """
-    coeff, mean = pca(mu[:, :3])
-    coeff = coeff * np.linalg.det(coeff)
+    coeff, mean = _proper_pca(mu[:, :3])
 
     mu_c = mu.copy()
     mu_c[:, :3] = (mu[:, :3] - mean) @ coeff
@@ -366,9 +462,10 @@ def canonical_frame(
 def auto_id(
     atlas: dict[str, Any],  # pyright: ignore[reportExplicitAny]
     positions: FloatArray,
-    colors: FloatArray,
+    colors: FloatArray | None = None,
     known: dict[int, str] | None = None,
     matlab_sigma_indexing: bool = False,
+    orientation: WormOrientation | None = None,
 ) -> AutoIdResult:
     """Identify neurons by aligning them to a statistical atlas.
 
@@ -382,13 +479,16 @@ def auto_id(
         known: optional {neuron index: atlas name} of labels to pin
         matlab_sigma_indexing: reproduce the original covariance indexing
             in mcr_solver (see module docstring)
+        orientation: optional ``WormOrientation`` constraining starts to the
+            atlas's anatomical ``(AP, DV, LR)`` frame and roll window.
 
     Returns:
-        AutoIdResult
+        AutoIdResult (alias of IdResult)
     """
-    mu, sigma, to_atlas = canonical_frame(
-        np.asarray(atlas["mu"], dtype=float), np.asarray(atlas["sigma"], dtype=float)
-    )
+    if colors is None:
+        raise ValueError("stat_atlas requires neuron color features (colors=None)")
+    mu_raw = np.asarray(atlas["mu"], dtype=float)
+    sigma_raw = np.asarray(atlas["sigma"], dtype=float)
     names = [str(n) for n in atlas["names"]]  # pyright: ignore[reportAny]
 
     pos = np.asarray(positions, dtype=float)
@@ -402,9 +502,19 @@ def auto_id(
     pairs = [(i, index[n]) for i, n in (known or {}).items() if n in index]
     known_arr = np.array(pairs, dtype=np.intp).reshape(-1, 2)
 
-    aligned, cost = global_alignment(
-        col, pos, mu, sigma, known_arr, matlab_sigma_indexing
-    )
+    meta: dict[str, Any] = {}
+    if orientation is not None:
+        mu, sigma, aligned, cost, meta = _preoriented_alignment(
+            col, pos, atlas, mu_raw, sigma_raw, orientation, known_arr, matlab_sigma_indexing
+        )
+        basis = preorient_positions(pos, atlas, orientation, scale_to_atlas=False).basis
+        to_atlas = basis.to_atlas
+    else:
+        mu, sigma, to_atlas = canonical_frame(mu_raw, sigma_raw)
+        aligned, cost = global_alignment(
+            col, pos, mu, sigma, known_arr, matlab_sigma_indexing
+        )
+
     ll = log_likelihood_of(aligned, mu, sigma, known_arr)
     assignment, ranks, probs = compute_assignments(ll)
     aligned[:, :3] = to_atlas(aligned[:, :3])
@@ -419,6 +529,8 @@ def auto_id(
         aligned=aligned,
         cost=cost,
         log_likelihood=ll,
+        method="stat_atlas",
+        meta=meta,
     )
 
 

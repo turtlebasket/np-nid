@@ -1,5 +1,12 @@
 # -*- coding: utf-8 -*-
-"""
+"""2D/3D visualization helpers for statistical atlases and aligned point clouds.
+
+Originated in ``amin-nejat/stat-atlas`` (https://github.com/amin-nejat/stat-atlas,
+Varol et al. 2020, MICCAI), extracted via ``focolab/NWBelegans``
+(https://github.com/focolab/NWBelegans), with minor bug/typing fixes applied
+in this repository. Neither upstream repository specifies an explicit license
+file; copyright remains with the original authors.
+
 Created on Mon Apr  18 10:07:27 2024
 
 @author: Amin

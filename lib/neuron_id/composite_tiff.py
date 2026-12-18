@@ -1,14 +1,15 @@
 """Load NeuroPAL z-stacks from TIFF, detect neurons and read out their colours,
-producing the inputs auto_id expects (positions in microns, RGB(W) colours).
+producing the inputs neuron identification methods expect (positions in microns,
+RGB(W) colours).
 
 Pipeline:
 
     stack = load_composite_tiff("neuropal-composite.tiff", voxel_size_um=(1.0, 0.1604, 0.1604))
     det = detect_neurons(stack)
     head = select_head(det, stack, atlas, nose="left")
-    result = auto_id(atlas, det.positions_um[head], det.colors[head])
+    result = identify("stat_atlas", atlas, det.positions_um[head], det.colors[head])
 
-or ``run_auto_id(path, atlas, ...)`` for all of it.
+or ``run_id(path, atlas, nose="left", method="crf_id", ...)`` for all of it.
 """
 
 from collections.abc import Sequence
@@ -22,10 +23,10 @@ from numpy.typing import NDArray
 from scipy import ndimage as ndi
 from skimage.filters import threshold_otsu
 
-from .autoid import AutoIdResult, auto_id
-
-FloatArray = NDArray[np.float64]
-IntArray = NDArray[np.intp]
+from .crf_id.atlas import CRFAtlas
+from .orientation import WormOrientation
+from .registry import identify
+from .types import FloatArray, IdResult, IntArray
 
 CHANNELS = ("R", "G", "B", "W")
 # Colour of each NeuroPAL channel's LUT at full intensity.
@@ -117,7 +118,7 @@ def load_composite_tiff(
     Args:
         path: TIFF with axes ZCYX (e.g. an ImageJ composite hyperstack).
             For structural scan folders of one TIFF per channel use
-            stat_atlas.split_channels.load_split_channels.
+            neuron_id.split_channels.load_split_channels.
         voxel_size_um: (z, y, x) microns per voxel. Required unless the file
             records its calibration in ImageJ metadata; overrides it if given.
         channel_order: indices of the file's R, G, B[, W] channels. Inferred
@@ -210,7 +211,7 @@ def detect_neurons(
     threshold: float | None = None,
     readout_patch_um: float = 0.6,
     xy_downsample: int = 2,
-    position_axes: str = "yxz",
+    position_axes: str = "xyz",
 ) -> Detections:
     """Find neuron centres as local maxima of a difference of Gaussians.
 
@@ -278,7 +279,7 @@ def detect_neurons(
 def voxels_to_um(
     voxels: IntArray,
     voxel_size_um: tuple[float, float, float],
-    position_axes: str = "yxz",
+    position_axes: str = "xyz",
 ) -> FloatArray:
     """Convert (z, y, x) voxel indices to microns with columns in
     position_axes order (e.g. "xyz", "yxz", "xy-z")."""
@@ -339,7 +340,7 @@ def read_colors(stack: ZStack, voxels: IntArray, patch_um: float = 0.6) -> Float
 def select_head(
     det: Detections,
     stack: ZStack,
-    atlas: dict[str, Any],  # pyright: ignore[reportExplicitAny]
+    atlas: dict[str, Any] | CRFAtlas,  # pyright: ignore[reportExplicitAny]
     nose: Literal["left", "right", "up", "down"],
     margin: float = 0.1,
     isolation_um: float = 15.0,
@@ -355,7 +356,10 @@ def select_head(
         nose: which side of the image the nose points to
         margin: extra fraction of the atlas length to include
     """
-    mu = np.asarray(atlas["mu"], dtype=float)[:, :3]
+    if isinstance(atlas, CRFAtlas):
+        mu = atlas.mu_pos
+    else:
+        mu = np.asarray(atlas["mu"], dtype=float)[:, :3]
     centred = mu - mu.mean(0)
     vt = np.linalg.svd(centred, full_matrices=False)[2]
     along = centred @ vt[0]
@@ -382,26 +386,66 @@ def select_head(
 
 # %% End to end
 @dataclass
-class ZStackAutoId:
+class ZStackId:
     stack: ZStack
     detections: Detections
     head: NDArray[np.bool_]
-    result: AutoIdResult
+    result: IdResult
 
 
-def run_auto_id(
+ZStackAutoId = ZStackId
+
+
+def run_id(
     path: str | PathLike[str],
-    atlas: dict[str, Any],  # pyright: ignore[reportExplicitAny]
+    atlas: dict[str, Any] | CRFAtlas,  # pyright: ignore[reportExplicitAny]
     nose: Literal["left", "right", "up", "down"],
+    method: str = "stat_atlas",
     voxel_size_um: tuple[float, float, float] | None = None,
     channel_order: Sequence[int] | None = None,
-    position_axes: str = "yxz",
+    position_axes: str = "xyz",
+    known: dict[int, str] | None = None,
+    orientation: WormOrientation | None = None,
+    method_kwargs: dict[str, Any] | None = None,  # pyright: ignore[reportExplicitAny]
     **detect_kwargs: Any,  # pyright: ignore[reportExplicitAny, reportAny]
-) -> ZStackAutoId:
-    """Load a z-stack TIFF, detect neurons, keep the head and run auto_id."""
+) -> ZStackId:
+    """Load a z-stack TIFF, detect neurons, keep the head and run the chosen
+    registered identification ``method``."""
     stack = load_composite_tiff(path, voxel_size_um, channel_order)
     det = detect_neurons(stack, position_axes=position_axes, **detect_kwargs)  # pyright: ignore[reportAny]
     head = select_head(det, stack, atlas, nose)
 
-    result = auto_id(atlas, det.positions_um[head], det.colors[head])
-    return ZStackAutoId(stack=stack, detections=det, head=head, result=result)
+    result = identify(
+        method,
+        atlas,
+        det.positions_um[head],
+        det.colors[head],
+        known=known,
+        orientation=orientation,
+        **(method_kwargs or {}),
+    )
+    return ZStackId(stack=stack, detections=det, head=head, result=result)
+
+
+def run_auto_id(
+    path: str | PathLike[str],
+    atlas: dict[str, Any] | CRFAtlas,  # pyright: ignore[reportExplicitAny]
+    nose: Literal["left", "right", "up", "down"],
+    voxel_size_um: tuple[float, float, float] | None = None,
+    channel_order: Sequence[int] | None = None,
+    position_axes: str = "xyz",
+    method: str = "stat_atlas",
+    **detect_kwargs: Any,  # pyright: ignore[reportExplicitAny, reportAny]
+) -> ZStackId:
+    """Load a z-stack TIFF, detect neurons, keep the head and run identification
+    (defaults to ``method="stat_atlas"``)."""
+    return run_id(
+        path,
+        atlas,
+        nose=nose,
+        method=method,
+        voxel_size_um=voxel_size_um,
+        channel_order=channel_order,
+        position_axes=position_axes,
+        **detect_kwargs,
+    )

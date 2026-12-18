@@ -1,5 +1,15 @@
 # -*- coding: utf-8 -*-
-"""
+"""Atlas loaders (``.mat`` and ``.npz``) and GMM worm simulator.
+
+``load_atlas`` and ``simulate_gmm`` originated in ``amin-nejat/stat-atlas``
+(https://github.com/amin-nejat/stat-atlas, Varol et al. 2020, MICCAI);
+``simulate_gmm`` was fixed in this repository to apply one rigid rotation per
+worm. ``load_atlas_npz`` was added in this repository to load ``.npz``-converted
+atlases from ``focolab/NWBelegans`` (https://github.com/focolab/NWBelegans,
+``NWB_atlas.ipynb``). Upstream ``amin-nejat/stat-atlas`` does not specify an
+explicit license file; copyright for the upstream code remains with the
+original authors.
+
 Created on Fri Jul  3 14:13:09 2020
 
 @author: Amin
