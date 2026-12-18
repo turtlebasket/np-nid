@@ -1,6 +1,6 @@
 {
   "default": "nwb_full",
-  "base_url": "https://raw.githubusercontent.com/turtlebasket/np-nid/main/data",
+  "base_url": "https://media.githubusercontent.com/media/turtlebasket/np-nid/master/data",
   "atlases": {
     "nwb_full": {
       "filename": "atlas_nwb_full_2024_03_11.npz",

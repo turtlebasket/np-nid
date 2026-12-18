@@ -173,7 +173,7 @@ def test_atlas_auto_download_checksum_and_offline(
     assert downloaded == cache_dir / spec.filename
     assert downloaded.is_file()
     assert calls == [
-        f"https://raw.githubusercontent.com/turtlebasket/np-nid/main/data/{spec.filename}"
+        f"https://media.githubusercontent.com/media/turtlebasket/np-nid/master/data/{spec.filename}"
     ]
     assert nid.atlas_status("xx_rgb").location == "cached"
 
